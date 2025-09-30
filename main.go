@@ -8,11 +8,15 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
+
+	"github.com/natanvictors/pokerepl/internal"
 )
 
 type config struct {
 	Next     string
 	Previous string
+	cache    internal.Cache
 }
 
 type cliCommand struct {
@@ -48,6 +52,21 @@ func commandMap(cfg *config) error {
 
 	if url == "" {
 		url = "https://pokeapi.co/api/v2/location-area/?limit=20&offset=0"
+	}
+
+	if data, ok := cfg.cache.Get(url); ok {
+		var locationArea LocationArea
+		if err := json.Unmarshal(data, &locationArea); err != nil {
+			return err
+		}
+
+		for _, area := range locationArea.Results {
+			fmt.Println(area.Name)
+		}
+		cfg.Next = locationArea.Next
+		cfg.Previous = locationArea.Previous
+
+		return nil
 	}
 
 	res, err := http.Get(url)
@@ -132,7 +151,9 @@ func getCommands() map[string]cliCommand {
 }
 
 func main() {
-	config := &config{}
+	config := &config{
+		cache: internal.NewCache(5 * time.Second),
+	}
 	scanner := bufio.NewScanner(os.Stdin)
 
 	for {
