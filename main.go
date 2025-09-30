@@ -98,6 +98,21 @@ func commandMapb(cfg *config) error {
 		fmt.Println("You're already on the first page!")
 	}
 
+	if data, ok := cfg.cache.Get(url); ok {
+		var locationArea LocationArea
+		if err := json.Unmarshal(data, &locationArea); err != nil {
+			return err
+		}
+		for _, area := range locationArea.Results {
+			fmt.Println(area.Name)
+		}
+
+		cfg.Next = locationArea.Next
+		cfg.Previous = locationArea.Previous
+
+		return nil
+	}
+
 	res, err := http.Get(url)
 	if err != nil {
 		return err
