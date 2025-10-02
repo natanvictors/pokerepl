@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/rand"
 	"net/http"
 	"os"
 	"strings"
@@ -12,6 +13,8 @@ import (
 
 	"github.com/natanvictors/pokerepl/internal"
 )
+
+var pokedex = map[string]Pokemon{}
 
 type config struct {
 	Next     string
@@ -181,6 +184,68 @@ func commandExplore(cfg *config, param string) error {
 	return nil
 }
 
+func commandCatch(cfg *config, param string) error {
+
+	url := "https://pokeapi.co/api/v2/pokemon/" + param
+	res, err := http.Get(url)
+	if err != nil {
+		return nil
+	}
+	data, err := io.ReadAll(res.Body)
+	if err != nil {
+		return err
+	}
+	var pokemon Pokemon
+
+	if err := json.Unmarshal(data, &pokemon); err != nil {
+		return err
+	}
+
+	fmt.Println("Throwing a Pokeball at " + pokemon.Name + "...")
+	catchRate := 255 - ((float64(pokemon.BaseExperience)-40)/595)*252
+
+	if rand.Intn(252)+3 < int(catchRate) {
+		fmt.Printf("%s was caught!\n", pokemon.Name)
+		pokedex[pokemon.Name] = pokemon
+	} else {
+		fmt.Printf("%s escaped!\n", pokemon.Name)
+
+	}
+
+	return nil
+}
+
+func commandInspect(cfg *config, param string) error {
+	if _, ok := pokedex[param]; ok {
+		pokemon := pokedex[param]
+		fmt.Printf("Name: %s\n", pokemon.Name)
+		fmt.Printf("Height: %d\n", pokemon.Height)
+		fmt.Printf("Weight: %d\n", pokemon.Weight)
+		fmt.Printf("Stats:\n")
+		for _, stat := range pokemon.Stats {
+			fmt.Printf(" -%s: %d\n", stat.Stat.Name, stat.BaseStat)
+		}
+		fmt.Println("Types: ")
+		for _, cuzinho := range pokemon.Types {
+			fmt.Printf(" - %s\n", cuzinho.Type.Name)
+		}
+	} else {
+		fmt.Println("you have not caught that pokemon")
+	}
+
+	return nil
+}
+
+func commandPokedex(cfg *config, param string) error {
+
+	fmt.Println("Your Pokedex:")
+	for k := range pokedex {
+		fmt.Printf(" - %s\n", k)
+	}
+
+	return nil
+}
+
 func getCommands() map[string]cliCommand {
 	return map[string]cliCommand{
 		"exit": {
@@ -207,6 +272,21 @@ func getCommands() map[string]cliCommand {
 			name:        "explore",
 			description: "Placeholder",
 			callback:    commandExplore,
+		},
+		"catch": {
+			name:        "catch",
+			description: "Placeholder",
+			callback:    commandCatch,
+		},
+		"inspect": {
+			name:        "inspect",
+			description: "Placeholder",
+			callback:    commandInspect,
+		},
+		"pokedex": {
+			name:        "pokedex",
+			description: "Placeholder",
+			callback:    commandPokedex,
 		},
 	}
 }
